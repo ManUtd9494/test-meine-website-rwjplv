@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test — 3D Landingpage</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05060a; }
+  #scene { position: fixed; inset: 0; display: block; }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    pointer-events: none; z-index: 10; padding: 0 24px;
+  }
+  .title {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    font-size: clamp(3.5rem, 18vw, 11rem); line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 40px rgba(94,234,255,.55), 0 0 90px rgba(120,90,255,.35);
+    opacity: 0; transform: translateY(28px);
+    animation: rise 1.1s cubic-bezier(.22,1,.36,1) .25s forwards;
+  }
+  .subtitle {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    margin-top: 18px; font-size: clamp(.9rem, 2.4vw, 1.15rem);
+    letter-spacing: .35em; text-transform: uppercase;
+    color: rgba(180,200,230,.75); font-weight: 400;
+    opacity: 0; transform: translateY(20px);
+    animation: rise 1.1s cubic-bezier(.22,1,.36,1) .6s forwards;
+  }
+  @keyframes rise { to { opacity: 1; transform: translateY(0); } }
+
+  .badge {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    font-family: "Segoe UI", system-ui, sans-serif; font-size: .72rem;
+    letter-spacing: .25em; text-transform: uppercase; color: rgba(150,170,200,.55);
+    z-index: 10; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="overlay">
+  <h1 class="title">Test</h1>
+  <p class="subtitle">3D Landingpage</p>
+</div>
+<div class="badge">Built with CavoraAI</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05060a, 0.045);
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
+camera.position.set(0, 0, 6);
+
+// --- Würfel mit leuchtenden Kanten ---
+const group = new THREE.Group();
+scene.add(group);
+
+const geo = new THREE.BoxGeometry(2, 2, 2);
+const mat = new THREE.MeshStandardMaterial({
+  color: 0x121a2e, metalness: 0.65, roughness: 0.25,
+  emissive: 0x0a1430, emissiveIntensity: 0.6
+});
+const cube = new THREE.Mesh(geo, mat);
+group.add(cube);
+
+const edges = new THREE.LineSegments(
+  new THREE.EdgesGeometry(geo),
+  new THREE.LineBasicMaterial({ color: 0x5eeaff })
+);
+group.add(edges);
+
+// --- Licht ---
+scene.add(new THREE.AmbientLight(0x4060a0, 0.6));
+const key = new THREE.PointLight(0x5eeaff, 60, 50); key.position.set(5, 5, 5); scene.add(key);
+const fill = new THREE.PointLight(0x9a6bff, 45, 50); fill.position.set(-5, -3, 4); scene.add(fill);
+
+// --- Sternenfeld ---
+const starGeo = new THREE.BufferGeometry();
+const starCount = 900, pos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount * 3; i++) pos[i] = (Math.random() - 0.5) * 60;
+starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x88aaff, size: 0.06, transparent: true, opacity: 0.8 }));
+scene.add(stars);
+
+// --- Resize via ResizeObserver ---
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera); // sofort erstes Frame
+}
+new ResizeObserver(resize).observe(canvas);
+resize();
+
+// --- Leichte Maus-Parallaxe ---
+let mx = 0, my = 0;
+window.addEventListener('pointermove', e => {
+  mx = (e.clientX / window.innerWidth - 0.5);
+  my = (e.clientY / window.innerHeight - 0.5);
+});
+
+// --- Render-Loop ---
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  group.rotation.x += 0.006;
+  group.rotation.y += 0.009;
+  stars.rotation.y = t * 0.02;
+  camera.position.x += (mx * 1.4 - camera.position.x) * 0.05;
+  camera.position.y += (-my * 1.0 - camera.position.y) * 0.05;
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
